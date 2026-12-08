@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cubo de la Igualdad UNAM — Método Principiante con Perspectiva de Género</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tipografías modernas -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 para el cubo Rubik 3D real -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Tone.js para retroalimentación sonora sutil (sin URLs externas) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            serif: ['Fraunces', 'Georgia', 'serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            unamBlue: '#002B7A',
+            unamGold: '#D59F0F',
+            ciguPurple: '#7C3AED',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 18% 15%, #1e1b4b 0%, #0f172a 55%, #090d16 100%);
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Contenedor del canvas 3D */
+    #cube-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+    #cube-viewport:active { cursor: grabbing; }
+
+    /* Animaciones suaves para tarjetas y alertas */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.42s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes pulseSoft {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(167, 139, 250, 0); }
+    }
+    .active-step-pill {
+      animation: pulseSoft 2s infinite;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    /* Canvas de confeti */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-violet-500/40 selection:text-white flex flex-col min-h-screen">
+  <!-- Canvas para celebración final -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Barra superior -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <!-- Mini icono 3x3 SVG con colores occidentales -->
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-unamBlue via-violet-700 to-unamGold p-1.5 shadow-lg shadow-violet-950/50 flex-shrink-0">
+          <svg viewBox="0 0 36 36" class="w-full h-full" aria-hidden="true">
+            <rect x="2" y="2" width="9" height="9" rx="2" fill="#F8FAFC"/>
+            <rect x="13.5" y="2" width="9" height="9" rx="2" fill="#FACC15"/>
+            <rect x="25" y="2" width="9" height="9" rx="2" fill="#2563EB"/>
+            <rect x="2" y="13.5" width="9" height="9" rx="2" fill="#DC2626"/>
+            <rect x="13.5" y="13.5" width="9" height="9" rx="2" fill="#7C3AED"/>
+            <rect x="25" y="13.5" width="9" height="9" rx="2" fill="#16A34A"/>
+            <rect x="2" y="25" width="9" height="9" rx="2" fill="#F97316"/>
+            <rect x="13.5" y="25" width="9" height="9" rx="2" fill="#F8FAFC"/>
+            <rect x="25" y="25" width="9" height="9" rx="2" fill="#FACC15"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-serif text-lg sm:text-xl font-bold tracking-tight text-white leading-tight">
+            Cubo de la Igualdad <span class="text-amber-400">UNAM</span>
+          </h1>
+          <p class="text-xs text-slate-400">
+            Temas Selectos en Perspectiva de Género I · ENES Unidad Juriquilla
+          </p>
+        </div>
+      </div>
+
+      <!-- Controles superiores -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="inline-flex rounded-xl bg-slate-900/90 p-1 border border-white/10">
+          <button id="btn-mode-guided" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-violet-600 text-white shadow transition">
+            Modo Guiado (7 Etapas)
+          </button>
+          <button id="btn-mode-free" class="px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:text-white transition">
+            Modo Libre
+          </button>
+        </div>
+
+        <button id="btn-glossary" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-slate-200 transition flex items-center gap-1.5" title="Ver diccionario de 12 frases y giros">
+          <span>📖</span><span class="hidden sm:inline">12 Frases</span>
+        </button>
+
+        <button id="btn-project-info" class="px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-300 transition flex items-center gap-1.5" title="Ficha pedagógica, autoría y fuentes UNAM">
+          <span>🎓</span><span class="hidden sm:inline">Ficha UNAM</span>
+        </button>
+
+        <button id="btn-sound" class="p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-slate-200 transition" title="Activar/silenciar sonido" aria-label="Control de sonido">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal responsivo -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+    <!-- COLUMNA IZQUIERDA: CUBO 3D INTERACTIVO + CONTROLES DE CÁMARA + PROGRESO -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+      <!-- Tarjeta del Visor 3D -->
+      <div class="relative rounded-3xl border border-white/10 bg-slate-900/60 backdrop-blur-md shadow-2xl overflow-hidden flex flex-col" style="min-height: 460px;">
+        <!-- Barra flotante superior dentro del visor -->
+        <div class="absolute top-3 left-3 right-3 z-10 flex items-center justify-between gap-2 pointer-events-none">
+          <div class="pointer-events-auto inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/80 border border-white/10 backdrop-blur-md text-xs font-medium text-slate-200">
+            <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-violet-400"></span>
+            <span id="stage-badge-top">Etapa 1 de 7 · Cruz Blanca</span>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1.5">
+            <button id="btn-toggle-labels" class="px-2.5 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-800 border border-white/10 text-xs text-slate-200 transition" title="Mostrar u ocultar etiquetas en centros">
+              🏷️ Caras
+            </button>
+          </div>
+        </div>
+
+        <!-- Overlay del último movimiento ejecutado -->
+        <div id="move-banner" class="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-10 opacity-0 transition-all duration-300">
+          <div class="px-4 py-1.5 rounded-full bg-violet-600/95 border border-violet-300/40 shadow-lg text-xs sm:text-sm font-bold text-white whitespace-nowrap">
+            —
+          </div>
+        </div>
+
+        <!-- Viewport Three.js -->
+        <div id="cube-viewport" class="flex-1 w-full h-[380px] sm:h-[440px]"></div>
+
+        <!-- Barra inferior de vistas rápidas de cámara -->
+        <div class="px-4 py-3 bg-slate-950/75 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="text-slate-400">🖱️ Arrastra para rotar el cubo 3D</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button data-view="top" class="cam-preset px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/25 text-amber-200 font-semibold transition">Vista Amarilla (Arriba)</button>
+            <button data-view="bottom" class="cam-preset px-2.5 py-1.5 rounded-lg bg-slate-100/10 hover:bg-slate-100/20 border border-white/15 text-slate-100 font-semibold transition">Vista Blanca (Abajo)</button>
+            <button data-view="center" class="cam-preset px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 font-semibold transition">🎯 Centrar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de las 7 Etapas del Método Principiante (Navegable para presentar en clase) -->
+      <div class="rounded-3xl border border-white/10 bg-slate-900/60 backdrop-blur-md p-4">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-violet-300">Mapa del Método Principiante (7 Etapas)</h2>
+            <p class="text-[11px] text-slate-400">Haz clic en cualquier etapa para demostrarla durante la exposición</p>
+          </div>
+          <span id="overall-progress-text" class="font-mono text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-400/20 px-2.5 py-1 rounded-lg">
+            0% resuelto
+          </span>
+        </div>
+
+        <!-- Barra de progreso continua -->
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden mb-3">
+          <div id="overall-progress-bar" class="h-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-amber-400 transition-all duration-500" style="width: 0%;"></div>
+        </div>
+
+        <!-- Botones de etapas -->
+        <div id="stages-nav" class="grid grid-cols-7 gap-1.5">
+          <!-- Generado por JS -->
+        </div>
+      </div>
+
+      <!-- Leyenda rápida del Esquema Occidental -->
+      <div class="rounded-2xl border border-white/10 bg-slate-900/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+        <span class="font-semibold text-slate-400">Esquema Occidental:</span>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#FACC15]"></span>U Amarillo</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#F8FAFC] border border-slate-400"></span>D Blanco</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#2563EB]"></span>F Azul</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#16A34A]"></span>B Verde</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#DC2626]"></span>R Rojo</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-[#F97316]"></span>L Naranja</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUMNA DERECHA: PANEL PEDAGÓGICO + CASO INTERSECCIONAL + GUÍA SIEMPRE ACTIVA -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+
+      <!-- PANEL MODO GUIADO -->
+      <div id="panel-guided" class="flex flex-col gap-4">
+        <!-- Tarjeta de Contexto Teórico + Enfoque Interseccional de la Etapa Actual -->
+        <div class="rounded-3xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-5 shadow-xl">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+            <div>
+              <span id="stage-rubik-tag" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/30 mb-1.5">
+                Etapa 1 · Cruz Blanca
+              </span>
+              <h2 id="stage-title" class="font-serif text-xl sm:text-2xl font-bold text-white leading-snug">
+                —
+              </h2>
+            </div>
+
+            <button id="btn-auto-stage" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-300 text-xs font-semibold transition flex-shrink-0">
+              ⏩ Demostrar esta etapa
+            </button>
+          </div>
+
+          <p id="stage-pedagogy" class="text-sm text-slate-300 leading-relaxed mb-3">
+            —
+          </p>
+
+          <!-- Recuadro destacado: Enfoque Interseccional — Caso Situado -->
+          <div class="rounded-2xl border border-fuchsia-400/30 bg-gradient-to-br from-fuchsia-950/45 via-violet-950/35 to-slate-950/60 p-3.5 mb-3">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-fuchsia-300 flex items-center gap-1.5">
+                <span>🧩</span> Enfoque Interseccional — Caso Situado
+              </span>
+            </div>
+            <p id="stage-case-text" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-2.5">
+              —
+            </p>
+            <div id="stage-axes-pills" class="flex flex-wrap gap-1.5">
+              <!-- Pills de ejes interseccionales -->
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-xs">
+            <span id="stage-source" class="text-amber-300/90 font-medium">📚 Fuente: —</span>
+            <span id="step-counter" class="font-mono text-xs font-bold text-violet-300 bg-violet-500/15 px-2.5 py-0.5 rounded-lg border border-violet-400/20">
+              Movimiento 1 / 5
+            </span>
+          </div>
+        </div>
+
+        <!-- Tarjeta de Guía Siempre Activa + Comando por Frases + Opciones -->
+        <div class="rounded-3xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-5 shadow-xl">
+          <!-- Guía del siguiente paso SIEMPRE visible -->
+          <div id="active-guide-card" class="mb-4 rounded-2xl border border-emerald-400/35 bg-emerald-950/30 p-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
+                🧭 Guía activa del siguiente movimiento
+              </span>
+              <span id="guide-move-badge" class="font-mono text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-950/80 border border-white/15 text-white">
+                F · Azul horario
+              </span>
+            </div>
+            <p id="guide-move-phrase" class="text-sm sm:text-base font-bold text-white">
+              —
+            </p>
+            <p id="guide-move-reason" class="text-xs text-emerald-100/85 mt-0.5 leading-relaxed">
+              —
+            </p>
+          </div>
+
+          <!-- Lista visual de pasos de la etapa -->
+          <div id="algo-pills" class="flex flex-wrap gap-1.5 mb-4 max-h-24 overflow-y-auto pr-1">
+            <!-- Generado por JS -->
+          </div>
+
+          <!-- Entrada por palabra / frase de la persona usuaria -->
+          <form id="phrase-form" class="mb-4" autocomplete="off">
+            <label for="phrase-input" class="block text-xs font-semibold text-slate-300 mb-1.5">
+              Escribe la palabra o frase clave (o haz clic en una opción abajo):
+            </label>
+            <div class="flex gap-2">
+              <div class="relative flex-1">
+                <input
+                  id="phrase-input"
+                  type="text"
+                  placeholder="Ej. escucha empática, acudir a defensoría, enfoque interseccional..."
+                  class="w-full px-4 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 focus:border-violet-400 focus:ring-2 focus:ring-violet-500/30 text-sm text-white placeholder-slate-500 outline-none transition"
+                />
+                <!-- Sugerencias rápidas al escribir -->
+                <div id="autocomplete-box" class="hidden absolute left-0 right-0 top-full mt-1.5 z-20 rounded-xl bg-slate-900 border border-white/15 shadow-2xl overflow-hidden"></div>
+              </div>
+              <button type="submit" class="px-4 sm:px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 active:scale-95 text-sm font-bold text-white shadow-lg shadow-violet-900/40 transition flex-shrink-0">
+                Girar ↻
+              </button>
+            </div>
+          </form>
+
+          <!-- 4 Opciones interactivas (3 conceptos + 1 mito bloqueador) -->
+          <div>
+            <p class="text-xs font-semibold text-slate-400 mb-2">
+              Selecciona la frase normativa correcta (cuidado con los mitos bloqueadores):
+            </p>
+            <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- 4 botones generados por JS -->
+            </div>
+          </div>
+
+          <!-- Caja de retroalimentación pedagógica -->
+          <div id="feedback-box" class="mt-4 rounded-2xl p-3.5 border border-white/10 bg-slate-950/60 text-xs sm:text-sm text-slate-300 leading-relaxed transition-all">
+            <span class="font-bold text-violet-300">✨ Listx para comenzar:</span> Sigue la guía activa escribiendo o eligiendo la frase indicada para armar la Cruz Blanca.
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL MODO LIBRE (SANDBOX 100% ESTABLE) -->
+      <div id="panel-free" class="hidden flex-col gap-4">
+        <div class="rounded-3xl border border-white/10 bg-slate-900/70 backdrop-blur-md p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-serif text-xl font-bold text-white">Modo Libre de Frases UNAM</h2>
+              <p class="text-xs text-slate-400">Gira libremente cualquier cara usando las 12 frases oficiales de la normativa universitaria.</p>
+            </div>
+            <div class="flex gap-2 flex-wrap">
+              <button id="btn-free-undo" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-xs font-semibold text-slate-200 transition">
+                ↩️ Deshacer
+              </button>
+              <button id="btn-free-scramble" class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-semibold text-amber-300 transition">
+                🔀 Mezclar (12 giros)
+              </button>
+              <button id="btn-free-solve" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-semibold text-emerald-300 transition">
+                ✅ Cubo Armado
+              </button>
+            </div>
+          </div>
+
+          <!-- Input libre -->
+          <form id="free-phrase-form" class="mb-4" autocomplete="off">
+            <div class="flex gap-2">
+              <input
+                id="free-phrase-input"
+                type="text"
+                placeholder="Escribe cualquier frase (ej. redes de cuidado, justicia restaurativa, prevenir...)"
+                class="flex-1 px-4 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 focus:border-violet-400 text-sm text-white placeholder-slate-500 outline-none"
+              />
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-sm font-bold text-white transition">
+                Ejecutar
+              </button>
+            </div>
+          </form>
+
+          <!-- Botonera de los 12 movimientos -->
+          <div id="free-moves-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[360px] overflow-y-auto pr-1">
+            <!-- Generado por JS -->
+          </div>
+
+          <div id="free-feedback" class="mt-4 rounded-2xl p-3.5 border border-white/10 bg-slate-950/60 text-xs text-slate-300">
+            Haz clic en cualquier frase para ver su fundamento en el <em>Kit de Estudiantes</em> o el <em>Protocolo UNAM</em> y girar la cara correspondiente.
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta fija de línea de apoyo UNAM -->
+      <div class="rounded-2xl border border-violet-400/20 bg-gradient-to-r from-violet-950/60 via-slate-900/80 to-indigo-950/60 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2.5">
+          <span class="text-lg">💜</span>
+          <div>
+            <p class="font-bold text-white">Defensoría UNAM (DDUIAVG) · Atención confidencial y gratuita</p>
+            <p class="text-slate-300">Tel. <span class="font-mono text-amber-300">55 4161 6048</span> (opción 2 para Género) · <span class="underline text-violet-300">defensoria.unam.mx</span></p>
+          </div>
+        </div>
+        <button id="btn-restart-all" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold transition">
+          🔄 Reiniciar cubo
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- PIE DE PÁGINA VISIBLE CON AUTORÍA Y DECLARACIÓN ÉTICA DE IA -->
+  <footer class="border-t border-white/10 bg-slate-950/80 mt-4">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-slate-400">
+      <p>
+        <strong class="text-slate-200">Autoría:</strong> Programa guiado y estructurado por
+        <strong class="text-amber-300">Rodrigo Alexander Maximiliano Vizcaya</strong> (Licenciatura en Ingeniería en Computación, ENES Unidad Juriquilla, UNAM) · Docente: Mtra/e. Sandra Luz López Ríos.
+      </p>
+      <p class="sm:text-right max-w-xl">
+        <strong class="text-violet-300">Transparencia IA:</strong> Proyecto ideado, guiado y estructurado por el estudiante, con asistencia parcial de Inteligencia Artificial como apoyo técnico en programación y organización visual.
+      </p>
+    </div>
+  </footer>
+
+  <!-- MODAL 1: DICCIONARIO DE LAS 12 FRASES Y GIROS -->
+  <div id="modal-glossary" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-white/15 rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-xl font-bold text-white">Diccionario de Movimientos: 12 Frases ↔ 12 Giros</h2>
+          <p class="text-xs text-slate-400">Cada giro del Cubo Rubik representa una práctica o derecho clave de la normativa UNAM.</p>
+        </div>
+        <button class="close-modal px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">✕</button>
+      </div>
+      <div id="glossary-content" class="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Generado por JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: FICHA PEDAGÓGICA, AUTORÍA Y FUENTES UNAM -->
+  <div id="modal-project-info" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-white/15 rounded-3xl max-w-3xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Temas Selectos en Perspectiva de Género I · ENES Unidad Juriquilla, UNAM</span>
+          <h2 class="font-serif text-xl font-bold text-white">Ficha Pedagógica del Proyecto (Tercer Periodo)</h2>
+        </div>
+        <button class="close-modal px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-bold">✕</button>
+      </div>
+      <div class="p-6 overflow-y-auto space-y-4 text-sm text-slate-300 leading-relaxed">
+        <!-- Autoría y declaración ética de IA destacada -->
+        <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30">
+          <h3 class="font-bold text-amber-300 mb-1.5">👤 Autoría y Declaración Ética sobre el Uso de IA</h3>
+          <p class="text-xs sm:text-sm text-slate-200 mb-2">
+            <strong>Autoría:</strong> Programa guiado y estructurado por <strong>Rodrigo Alexander Maximiliano Vizcaya</strong>
+            (Licenciatura en Ingeniería en Computación, ENES Unidad Juriquilla, UNAM).<br />
+            <strong>Docente:</strong> Mtra/e. Sandra Luz López Ríos.
+          </p>
+          <p class="text-xs text-slate-300">
+            <strong>Declaración ética sobre el uso de IA:</strong> Este proyecto fue ideado, guiado y estructurado por el estudiante, y contó con asistencia parcial de Inteligencia Artificial como apoyo técnico en programación y organización visual. La selección de fuentes normativas, el enfoque interseccional y la presentación pedagógica son autoría del estudiante.
+          </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-violet-500/10 border border-violet-400/25">
+          <h3 class="font-bold text-violet-300 mb-1">🎯 Objetivo Pedagógico</h3>
+          <p class="text-xs sm:text-sm">
+            Traducir la normativa universitaria de la UNAM para la igualdad de género y la vida libre de violencias en una
+            <strong>estrategia lúdica y pedagógica</strong>. Al resolver un Cubo Rubik 3D mediante el
+            <strong>Método Principiante (7 etapas)</strong>, las personas participantes interiorizan mediante repetición activa
+            las 12 frases clave del <em>Kit de Estudiantes</em>, el <em>Protocolo UNAM (2022)</em>, las <em>Herramientas CIGU</em>
+            y el <em>Antimanual (2022)</em>, analizando un <strong>caso situado con enfoque interseccional</strong> en cada etapa.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="p-4 rounded-2xl bg-slate-950/60 border border-white/10">
+            <h3 class="font-bold text-sky-300 mb-1">💻 Vinculación con Ingeniería en Computación</h3>
+            <p class="text-xs text-slate-300">
+              Modela la normativa universitaria como un sistema algorítmico determinista en 3D (rotaciones ortogonales en Three.js, cola FIFO de movimientos y verificación de estado), demostrando cómo el desarrollo de software puede diseñarse con perspectiva de género e inclusión.
+            </p>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-950/60 border border-white/10">
+            <h3 class="font-bold text-emerald-300 mb-1">🛡️ Mecánica de Mitos vs. Normativa</h3>
+            <p class="text-xs text-slate-300">
+              Entre las opciones de cada paso aparecen <strong>mitos frecuentes</strong> (como creer que la violencia en WhatsApp no le corresponde a la UNAM). Si se elige un mito, el cubo bloquea el giro y despliega el fundamento oficial que lo desmiente.
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="font-bold text-white mb-2">📚 Fuentes Oficiales UNAM Utilizadas</h3>
+          <ul class="list-disc pl-5 space-y-1.5 text-xs text-slate-300">
+            <li><strong>UNAM (2022).</strong> <em>Protocolo para la Atención Integral de Casos de Violencia por Razones de Género en la Universidad Nacional Autónoma de México</em>. Gaceta UNAM, 17 de noviembre de 2022.</li>
+            <li><strong>CIGU-UNAM (2023).</strong> <em>Por una convivencia igualitaria, incluyente y libre de violencias. Kit de estudiantes</em>. Coordinación para la Igualdad de Género.</li>
+            <li><strong>CIGU-UNAM (s.f.).</strong> <em>Herramientas para una docencia igualitaria, incluyente y libre de violencias</em>. Coordinación para la Igualdad de Género.</li>
+            <li><strong>CIEG-UNAM (2022).</strong> <em>Antimanual de la lengua española para un lenguaje no sexista</em>. Centro de Investigaciones y Estudios de Género.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: VICTORIA — CUBO RESUELTO -->
+  <div id="modal-victory" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-400/40 rounded-3xl max-w-lg w-full p-6 text-center shadow-2xl">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-amber-400 to-violet-600 flex items-center justify-center text-3xl shadow-lg">
+        🏆
+      </div>
+      <h2 class="font-serif text-2xl sm:text-3xl font-bold text-white mb-2">
+        ¡Cubo de la Igualdad Resuelto!
+      </h2>
+      <p class="text-sm text-slate-300 leading-relaxed mb-4">
+        Completaste las <strong>7 etapas del Método Principiante</strong> integrando prevención, consentimiento,
+        lenguaje incluyente, primer contacto (POC), Defensoría, enfoque interseccional, medidas precautorias y justicia restaurativa.
+      </p>
+      <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-white/10 text-xs text-slate-300 text-left space-y-1.5 mb-5">
+        <p><strong class="text-amber-300">Recuerda la ruta oficial UNAM:</strong></p>
+        <p>• <strong>Primer contacto local:</strong> Personas Orientadoras Comunitarias (POC) y CInIG de tu entidad.</p>
+        <p>• <strong>Atención especializada:</strong> Defensoría (DDUIAVG) · <span class="font-mono text-white">55 4161 6048</span> (opción 2) · <span class="text-violet-300">defensoria.unam.mx</span>.</p>
+        <p>• <strong>Cobertura total:</strong> Aplica en espacios físicos, <strong>virtuales</strong> y externos con vínculo universitario.</p>
+      </div>
+      <div class="flex flex-wrap justify-center gap-2.5">
+        <button id="btn-victory-replay" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-sm font-bold text-white transition">
+          🔄 Volver a armar
+        </button>
+        <button id="btn-victory-free" class="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-sm font-bold text-slate-200 transition">
+          🧪 Explorar Modo Libre
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BASE DE CONOCIMIENTO UNAM (12 MOVIMIENTOS ↔ 12 FRASES OFICIALES)
+    //    Esquema Occidental: U=Amarillo, D=Blanco, F=Azul, B=Verde, R=Rojo, L=Naranja
+    // =========================================================================
+    const MOVES_DATA = {
+      'R': {
+        code: 'R',
+        face: 'Derecha · Rojo horario',
+        colorHex: '#DC2626',
+        phrase: 'Escucha empática',
+        keywords: ['escucha', 'empatica', 'empatia', 'poc', 'primer contacto', 'r'],
+        shortDesc: 'Primer contacto sin juicios ni cuestionamientos desde las Personas Orientadoras Comunitarias (POC).',
+        source: 'Kit de Estudiantes, CIGU-UNAM (2023)'
+      },
+      "R'": {
+        code: "R'",
+        face: 'Derecha · Rojo antihorario',
+        colorHex: '#EF4444',
+        phrase: 'No revictimizar',
+        keywords: ['revictimizar', 'no revictimizar', 'no culpar', 'yo si te creo', "r'"],
+        shortDesc: 'Nunca culpar, dudar ni hacer repetir el relato innecesariamente a quien vivió violencia.',
+        source: 'Protocolo UNAM (2022) · Kit (2023)'
+      },
+      'U': {
+        code: 'U',
+        face: 'Arriba · Amarillo horario',
+        colorHex: '#FACC15',
+        phrase: 'Consentimiento libre',
+        keywords: ['consentimiento', 'libre', 'afirmativo', 'reversible', 'especifico', 'u'],
+        shortDesc: 'Libre, afirmativo, reversible y específico en todo vínculo afectivo, digital o cotidiano.',
+        source: 'Kit de Estudiantes, CIGU-UNAM (2023), pp. 11–12'
+      },
+      "U'": {
+        code: "U'",
+        face: 'Arriba · Amarillo antihorario',
+        colorHex: '#EAB308',
+        phrase: 'Lenguaje incluyente',
+        keywords: ['lenguaje', 'incluyente', 'no sexista', 'pronombres', 'antimanual', "u'"],
+        shortDesc: 'Visibilizar a mujeres y diversidades sexogenéricas evitando el masculino genérico y respetando pronombres.',
+        source: 'Antimanual CIEG-UNAM (2022)'
+      },
+      'F': {
+        code: 'F',
+        face: 'Frente · Azul horario',
+        colorHex: '#2563EB',
+        phrase: 'Acudir a Defensoría',
+        keywords: ['defensoria', 'acudir', 'dduiavg', 'orientacion', 'queja', 'f'],
+        shortDesc: 'DDUIAVG: orientación confidencial, psicológica y jurídica gratuita (55 4161 6048, opc. 2).',
+        source: 'Protocolo UNAM (2022), pp. 6–7'
+      },
+      "F'": {
+        code: "F'",
+        face: 'Frente · Azul antihorario',
+        colorHex: '#3B82F6',
+        phrase: 'Reconocer violencias',
+        keywords: ['reconocer', 'violencias', 'identificar', 'digital', 'simbolica', "f'"],
+        shortDesc: 'Identificar violencias cotidianas, simbólicas y digitales (manterrupting, bropriating, acoso en línea).',
+        source: 'Kit de Estudiantes, CIGU-UNAM (2023), pp. 16–17'
+      },
+      'L': {
+        code: 'L',
+        face: 'Izquierda · Naranja horario',
+        colorHex: '#F97316',
+        phrase: 'Enfoque interseccional',
+        keywords: ['interseccional', 'interseccionalidad', 'enfoque', 'diferenciada', 'diversidad', 'l'],
+        shortDesc: 'Atención diferenciada según identidad, origen étnico, clase social, edad o discapacidad.',
+        source: 'Protocolo UNAM (2022), Sec. 6, p. 7'
+      },
+      "L'": {
+        code: "L'",
+        face: 'Izquierda · Naranja antihorario',
+        colorHex: '#EA580C',
+        phrase: 'Igualdad sustantiva',
+        keywords: ['igualdad', 'sustantiva', 'barreras', 'stem', 'lineamientos', "l'"],
+        shortDesc: 'Eliminar barreras reales en aulas, laboratorios y carreras STEM para garantizar derechos en los hechos.',
+        source: 'Lineamientos Generales (2020) · Herramientas CIGU'
+      },
+      'D': {
+        code: 'D',
+        face: 'Abajo · Blanco horario',
+        colorHex: '#F8FAFC',
+        phrase: 'Prevenir antes',
+        keywords: ['prevenir', 'antes', 'detener', 'cinig', 'buenas practicas', 'd'],
+        shortDesc: 'Detener la violencia antes de que ocurra mediante la CInIG y buenas prácticas comunitarias.',
+        source: 'Kit de Estudiantes, CIGU-UNAM (2023), pp. 9–10 y 42'
+      },
+      "D'": {
+        code: "D'",
+        face: 'Abajo · Blanco antihorario',
+        colorHex: '#CBD5E1',
+        phrase: 'Medidas precautorias',
+        keywords: ['precautorias', 'medidas', 'proteccion', 'resguardo', "d'"],
+        shortDesc: 'Protección inmediata física y emocional solicitada por la Defensoría, incluso sin queja formal.',
+        source: 'Protocolo UNAM (2022), Sec. 8.1, pp. 8–9'
+      },
+      'B': {
+        code: 'B',
+        face: 'Atrás · Verde horario',
+        colorHex: '#16A34A',
+        phrase: 'Redes de cuidado',
+        keywords: ['redes', 'cuidado', 'cuidados', 'apoyo', 'comunidad', 'b'],
+        shortDesc: 'Apoyo comunitario, acompañamiento mutuo y corresponsabilidad frente a la violencia.',
+        source: 'Kit de Estudiantes, CIGU-UNAM (2023), pp. 51–53'
+      },
+      "B'": {
+        code: "B'",
+        face: 'Atrás · Verde antihorario',
+        colorHex: '#22C55E',
+        phrase: 'Justicia restaurativa',
+        keywords: ['justicia', 'restaurativa', 'no repeticion', 'restaurar', "b'"],
+        shortDesc: 'Procedimiento alternativo voluntario para no repetir el daño y restaurar la convivencia sin revictimizar.',
+        source: 'Protocolo UNAM (2022), Sec. 10, p. 10'
+      }
+    };
+
+    // Mitos bloqueadores reales de la normativa universitaria
+    const MYTHS_DATA = [
+      {
+        phrase: '“En WhatsApp no aplica la UNAM”',
+        refutation: '¡Mito bloqueado! El Protocolo UNAM (2022, Sec. 5.1, p. 4) SÍ aplica en instalaciones físicas, espacios virtuales (chats, redes sociales) y fuera del campus siempre que exista vínculo universitario.'
+      },
+      {
+        phrase: '“Ir a Defensoría obliga a demandar”',
+        refutation: '¡Mito bloqueado! Acudir a la Defensoría (DDUIAVG) es confidencial y NO obliga a levantar queja formal; primero recibes orientación y puedes solicitar solo Medidas Precautorias (Kit 2023, p. 45; Protocolo, p. 8).'
+      },
+      {
+        phrase: '“Solo es humor entre compas”',
+        refutation: '¡Mito bloqueado! Minimizar agresiones cotidianas reproduce la normalización de la violencia. Según el Art. 95 del Estatuto General de la UNAM, la violencia de género es causa grave de responsabilidad (Protocolo 2022, p. 3).'
+      },
+      {
+        phrase: '“El lenguaje incluyente no importa”',
+        refutation: '¡Mito bloqueado! El masculino genérico invisibiliza a mujeres y diversidades sexogenéricas. Usar lenguaje incluyente y respetar pronombres es una práctica de igualdad y no discriminación (Antimanual CIEG-UNAM, 2022).'
+      },
+      {
+        phrase: '“Si no hay golpes no es violencia”',
+        refutation: '¡Mito bloqueado! La violencia psicológica, simbólica, digital y el gaslighting generan daños graves y están reconocidos como violencia por razones de género en el Kit de Estudiantes (2023) y el Protocolo UNAM (2022).'
+      },
+      {
+        phrase: '“Hay que mediar cara a cara primero”',
+        refutation: '¡Mito bloqueado! Nunca se debe confrontar ni forzar una mediación con la persona agresora. La Justicia Restaurativa requiere voluntad expresa de las partes y nunca debe revictimizar (Herramientas CIGU, p. 36).'
+      }
+    ];
+
+    // =========================================================================
+    // 2. LAS 7 ETAPAS DEL MÉTODO PRINCIPIANTE CON ENFOQUE INTERSECCIONAL
+    // =========================================================================
+    const STAGES = [
+      {
+        id: 1,
+        shortName: 'Cruz Blanca',
+        rubikTag: 'Etapa 1 · Cruz Blanca (Base)',
+        title: 'Cimientos: Prevenir y Reconocer en Comunidad',
+        pedagogy: 'Como la Cruz Blanca sostiene todo el cubo, el primer paso en la UNAM es detener la violencia antes de que ocurra, activar redes de cuidado y acudir a la Defensoría cuando se vulneran derechos.',
+        caseText: 'Estudiante de primer ingreso en Ingeniería (brecha STEM reportada en el Kit 2023: 1,874 varones vs. 681 mujeres) sufre manterrupting y asignación estereotipada de roles en su equipo.',
+        axes: ['Género', 'Carrera masculinizada (STEM)', 'Primer ingreso'],
+        source: 'Kit de Estudiantes, CIGU-UNAM (2023), pp. 6 y 16',
+        moves: ['F', 'F', 'B', 'B', 'D']
+      },
+      {
+        id: 2,
+        shortName: 'Esquinas Blancas',
+        rubikTag: 'Etapa 2 · Esquinas Blancas (Capa 1)',
+        title: 'Consentimiento, Escucha y Límites ante Jerarquías',
+        pedagogy: 'Al cerrar la primera capa con la secuencia clásica (U R U\' R\'), reforzamos que el consentimiento debe ser libre y sin presiones, y que ante abusos de autoridad se requiere escucha empática sin revictimizar.',
+        caseText: 'Estudiante foránex con beca recibe mensajes insistentes fuera de horario y una propuesta de asesoría fuera del campus por parte de una figura docente.',
+        axes: ['Relación jerárquica docente', 'Condición socioeconómica (beca)', 'Estudiante foránex'],
+        source: 'Kit de Estudiantes (pp. 25–29) · Herramientas CIGU',
+        moves: ['U', 'R', "U'", "R'"]
+      },
+      {
+        id: 3,
+        shortName: 'Aristas del Medio',
+        rubikTag: 'Etapa 3 · Aristas del Medio (Capa 2)',
+        title: 'Violencia Digital y Alcance Virtual del Protocolo',
+        pedagogy: 'Insertar la arista de la capa media (U R U\' R\' U\' F\' U F) conecta la convivencia cotidiana con el entorno digital: reconocer violencias en línea y activar a la Defensoría sin culpar a quien la vive.',
+        caseText: 'En un grupo escolar de WhatsApp difunden imágenes alteradas con connotación sexual de una compañera sin su consentimiento (sancionado por la Ley Olimpia y cubierto por el Protocolo Sec. 5.1).',
+        axes: ['Violencia digital de género', 'Estigma social hacia la víctima', 'Espacios virtuales UNAM'],
+        source: 'Protocolo UNAM (2022), Sec. 5.1, p. 4 · Kit (pp. 17–18)',
+        moves: ['U', 'R', "U'", "R'", "U'", "F'", 'U', 'F']
+      },
+      {
+        id: 4,
+        shortName: 'Cruz Amarilla',
+        rubikTag: 'Etapa 4 · Formar la Cruz Amarilla',
+        title: 'Diversidad Sexogenérica y Lenguaje Incluyente',
+        pedagogy: 'El algoritmo de la Cruz Amarilla (F R U R\' U\' F\') abre acudiendo a la Defensoría y cierra reconociendo violencias, pasando por la escucha empática, el consentimiento y el lenguaje incluyente.',
+        caseText: 'En un proyecto final se niegan a respetar el nombre elegido y los pronombres neutros de une compañere no binarie y le excluyen del equipo (más del 72% de personas LGBTIQ+ en la UNAM ha vivido discriminación).',
+        axes: ['Diversidad sexo-genérica (LGBTIQ+)', 'Lenguaje excluyente', 'Discriminación en aula'],
+        source: 'Kit de Estudiantes (pp. 7 y 37) · Antimanual CIEG (2022)',
+        moves: ['F', 'R', 'U', "R'", "U'", "F'"]
+      },
+      {
+        id: 5,
+        shortName: 'Ubicar Esquinas',
+        rubikTag: 'Etapa 5 · Ubicar Esquinas Amarillas',
+        title: 'Enfoque Interseccional y Trato Diferenciado',
+        pedagogy: 'El algoritmo Niklas (U R U\' L\' U R\' U\' L) coloca cada esquina en su lugar exacto sin romper la cruz, igual que la Sección 6 del Protocolo exige adaptar la atención a cada condición de vulnerabilidad.',
+        caseText: 'Persona estudiante con discapacidad/neurodivergencia y perteneciente a una comunidad indígena enfrenta barreras múltiples de accesibilidad y prejuicios al solicitar orientación.',
+        axes: ['Discapacidad / Neurodivergencia', 'Origen étnico', 'Género y ajustes razonables'],
+        source: 'Protocolo UNAM (2022), Sec. 6, p. 7',
+        moves: ['U', 'R', "U'", "L'", 'U', "R'", "U'", 'L']
+      },
+      {
+        id: 6,
+        shortName: 'Alinear Cruz',
+        rubikTag: 'Etapa 6 · Alinear Cruz Amarilla',
+        title: 'Confidencialidad y Protección sin Revictimización',
+        pedagogy: 'Alinear la cruz amarilla con sus caras laterales (R U R\' U R U U R\') garantiza que toda actuación institucional sea coherente con la escucha empática, la confidencialidad y la no revictimización.',
+        caseText: 'Estudiante trabajadora con horarios muy restringidos duda en acercarse a pedir ayuda por temor a ser juzgada, perder clases o verse obligada a iniciar un trámite largo.',
+        axes: ['Condición laboral / Tiempo', 'Temor a revictimización', 'Acceso a Medidas Precautorias'],
+        source: 'Protocolo UNAM (2022), Secs. 3 y 8.1, pp. 4 y 8–9',
+        moves: ['R', 'U', "R'", 'U', 'R', 'U', 'U', "R'"]
+      },
+      {
+        id: 7,
+        shortName: 'Cierre y Cuidado',
+        rubikTag: 'Etapa 7 · Cierre de la Cara Amarilla',
+        title: 'Comunidades de Cuidado y Justicia Restaurativa',
+        pedagogy: 'El cierre final (L\' U\' L U\' L\' U U L) articula igualdad sustantiva, lenguaje incluyente, enfoque interseccional y consentimiento para consolidar una comunidad universitaria libre de violencias.',
+        caseText: 'Tras atender conductas de normalización machista en el aula, el grupo busca transformar la convivencia cotidiana y prevenir la repetición mediante corresponsabilidad comunitaria.',
+        axes: ['Masculinidades antipatriarcales (PROITH)', 'Corresponsabilidad comunitaria', 'Justicia Restaurativa voluntaria'],
+        source: 'Protocolo UNAM (2022), Sec. 10, p. 10 · Kit (pp. 24 y 51–53)',
+        moves: ["L'", "U'", 'L', "U'", "L'", 'U', 'U', 'L']
+      }
+    ];
+
+    function invertMove(m) {
+      return m.endsWith("'") ? m.slice(0, -1) : m + "'";
+    }
+
+    const TOTAL_GUIDED_MOVES = STAGES.reduce((acc, s) => acc + s.moves.length, 0);
+
+    // =========================================================================
+    // 3. MOTOR DE SONIDO (TONE.JS — SINTETIZADO SIN RECURSOS EXTERNOS)
+    // =========================================================================
+    let soundEnabled = true;
+    let audioReady = false;
+    let clickSynth = null;
+    let chimeSynth = null;
+    let errorSynth = null;
+
+    function initAudio() {
+      if (audioReady || typeof Tone === 'undefined') return;
+      try {
+        Tone.start();
+        clickSynth = new Tone.MembraneSynth({
+          pitchDecay: 0.015,
+          octaves: 2.5,
+          envelope: { attack: 0.002, decay: 0.06, sustain: 0, release: 0.03 }
+        }).toDestination();
+        clickSynth.volume.value = -14;
+
+        chimeSynth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.01, decay: 0.25, sustain: 0.1, release: 0.4 }
+        }).toDestination();
+        chimeSynth.volume.value = -12;
+
+        errorSynth = new Tone.Synth({
+          oscillator: { type: 'sawtooth' },
+          envelope: { attack: 0.01, decay: 0.18, sustain: 0, release: 0.1 }
+        }).toDestination();
+        errorSynth.volume.value = -18;
+
+        audioReady = true;
+      } catch (e) {
+        // Silencioso si el navegador restringe audio
+      }
+    }
+
+    function playMoveSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (clickSynth) clickSynth.triggerAttackRelease('C3', '32n');
+    }
+
+    function playStageSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (chimeSynth) chimeSynth.triggerAttackRelease(['C5', 'E5', 'G5'], '8n');
+    }
+
+    function playVictorySound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!chimeSynth) return;
+      const now = Tone.now();
+      chimeSynth.triggerAttackRelease('C5', '8n', now);
+      chimeSynth.triggerAttackRelease('E5', '8n', now + 0.11);
+      chimeSynth.triggerAttackRelease('G5', '8n', now + 0.22);
+      chimeSynth.triggerAttackRelease(['C6', 'E6', 'G6'], '2n', now + 0.34);
+    }
+
+    function playErrorSound() {
+      if (!soundEnabled) return;
+      initAudio();
+      if (errorSynth) errorSynth.triggerAttackRelease('F2', '16n');
+    }
+
+    // =========================================================================
+    // 4. MOTOR 3D DEL CUBO RUBIK (ESQUEMA OCCIDENTAL + ENTEROS gx,gy,gz + CERO BUGS)
+    // =========================================================================
+    const viewport = document.getElementById('cube-viewport');
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    viewport.appendChild(renderer.domElement);
+
+    // Iluminación equilibrada
+    scene.add(new THREE.AmbientLight(0xffffff, 0.80));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.65);
+    keyLight.position.set(6, 10, 8);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xc4b5fd, 0.35);
+    fillLight.position.set(-8, -5, -6);
+    scene.add(fillLight);
+
+    // Grupos del cubo
+    const cubeGroup = new THREE.Group();
+    scene.add(cubeGroup);
+    const pivotGroup = new THREE.Group();
+    cubeGroup.add(pivotGroup);
+
+    // ESQUEMA OCCIDENTAL ESTÁNDAR 100% EXACTO:
+    // U (+Y): Amarillo | D (-Y): Blanco | R (+X): Rojo | L (-X): Naranja | F (+Z): Azul | B (-Z): Verde
+    const FACE_COLORS = {
+      U: '#FACC15',
+      D: '#F8FAFC',
+      R: '#DC2626',
+      L: '#F97316',
+      F: '#2563EB',
+      B: '#16A34A'
+    };
+
+    let showFaceLabels = true;
+    const centerStickerMeshes = [];
+
+    function createStickerTexture(bgColor, labelText = '') {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Cuerpo oscuro del cubie (#111827)
+      ctx.fillStyle = '#111827';
+      ctx.fillRect(0, 0, size, size);
+
+      // Pegatina redondeada nítida
+      const pad = 16;
+      const r = 30;
+      const w = size - pad * 2;
+      ctx.beginPath();
+      ctx.moveTo(pad + r, pad);
+      ctx.lineTo(pad + w - r, pad);
+      ctx.quadraticCurveTo(pad + w, pad, pad + w, pad + r);
+      ctx.lineTo(pad + w, pad + w - r);
+      ctx.quadraticCurveTo(pad + w, pad + w, pad + w - r, pad + w);
+      ctx.lineTo(pad + r, pad + w);
+      ctx.quadraticCurveTo(pad, pad + w, pad, pad + w - r);
+      ctx.lineTo(pad, pad + r);
+      ctx.quadraticCurveTo(pad, pad, pad + r, pad);
+      ctx.closePath();
+
+      ctx.fillStyle = bgColor;
+      ctx.fill();
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.stroke();
+
+      if (labelText) {
+        ctx.fillStyle = (bgColor === '#F8FAFC' || bgColor === '#FACC15')
+          ? 'rgba(15, 23, 42, 0.75)'
+          : 'rgba(255, 255, 255, 0.90)';
+        ctx.font = '800 92px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labelText, size / 2, size / 2 + 4);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const darkPlasticMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      roughness: 0.42,
+      metalness: 0.1
+    });
+
+    const stickerMats = {};
+    const centerMatsWithLabel = {};
+    const centerMatsPlain = {};
+    Object.keys(FACE_COLORS).forEach(face => {
+      stickerMats[face] = new THREE.MeshStandardMaterial({
+        map: createStickerTexture(FACE_COLORS[face]),
+        roughness: 0.26,
+        metalness: 0.06
+      });
+      centerMatsPlain[face] = stickerMats[face];
+      centerMatsWithLabel[face] = new THREE.MeshStandardMaterial({
+        map: createStickerTexture(FACE_COLORS[face], face),
+        roughness: 0.26,
+        metalness: 0.06
+      });
+    });
+
+    const cubies = [];
+    const STEP = 1.04;
+    const CUBIE_SIZE = 0.98;
+    const cubieGeo = new THREE.BoxGeometry(CUBIE_SIZE, CUBIE_SIZE, CUBIE_SIZE);
+
+    // Construye los 27 cubies con coordenadas enteras gx, gy, gz en {-1, 0, 1}
+    function buildCube() {
+      cubies.forEach(c => {
+        if (c.parent) c.parent.remove(c);
+      });
+      cubies.length = 0;
+      centerStickerMeshes.length = 0;
+
+      for (let x = -1; x <= 1; x++) {
+        for (let y = -1; y <= 1; y++) {
+          for (let z = -1; z <= 1; z++) {
+            const isCenter = (Math.abs(x) + Math.abs(y) + Math.abs(z)) === 1;
+            // Orden de materiales en BoxGeometry: [+X(R), -X(L), +Y(U), -Y(D), +Z(F), -Z(B)]
+            const mats = [
+              x === 1  ? (isCenter ? centerMatsWithLabel.R : stickerMats.R) : darkPlasticMat,
+              x === -1 ? (isCenter ? centerMatsWithLabel.L : stickerMats.L) : darkPlasticMat,
+              y === 1  ? (isCenter ? centerMatsWithLabel.U : stickerMats.U) : darkPlasticMat,
+              y === -1 ? (isCenter ? centerMatsWithLabel.D : stickerMats.D) : darkPlasticMat,
+              z === 1  ? (isCenter ? centerMatsWithLabel.F : stickerMats.F) : darkPlasticMat,
+              z === -1 ? (isCenter ? centerMatsWithLabel.B : stickerMats.B) : darkPlasticMat,
+            ];
+
+            const mesh = new THREE.Mesh(cubieGeo, mats);
+            mesh.position.set(x * STEP, y * STEP, z * STEP);
+            mesh.userData = {
+              homeX: x, homeY: y, homeZ: z,
+              gx: x, gy: y, gz: z,
+              isCenter
+            };
+            cubeGroup.add(mesh);
+            cubies.push(mesh);
+
+            if (isCenter) {
+              let faceKey = 'F';
+              let matIdx = 4;
+              if (x === 1) { faceKey = 'R'; matIdx = 0; }
+              else if (x === -1) { faceKey = 'L'; matIdx = 1; }
+              else if (y === 1) { faceKey = 'U'; matIdx = 2; }
+              else if (y === -1) { faceKey = 'D'; matIdx = 3; }
+              else if (z === 1) { faceKey = 'F'; matIdx = 4; }
+              else if (z === -1) { faceKey = 'B'; matIdx = 5; }
+              centerStickerMeshes.push({ mesh, faceKey, matIdx });
+            }
+          }
+        }
+      }
+    }
+
+    function updateCenterLabels() {
+      centerStickerMeshes.forEach(({ mesh, faceKey, matIdx }) => {
+        mesh.material[matIdx] = showFaceLabels ? centerMatsWithLabel[faceKey] : centerMatsPlain[faceKey];
+      });
+    }
+
+    // Especificación exacta de eje, capa entera y ángulo (±PI/2) por movimiento
+    function getMoveSpec(moveCode) {
+      const prime = moveCode.endsWith("'");
+      const base = prime ? moveCode[0] : moveCode;
+      const halfPi = Math.PI / 2;
+      switch (base) {
+        case 'R': return { axis: 'x', coordKey: 'gx', layer:  1, angle: prime ?  halfPi : -halfPi, vec: new THREE.Vector3(1, 0, 0) };
+        case 'L': return { axis: 'x', coordKey: 'gx', layer: -1, angle: prime ? -halfPi :  halfPi, vec: new THREE.Vector3(1, 0, 0) };
+        case 'U': return { axis: 'y', coordKey: 'gy', layer:  1, angle: prime ?  halfPi : -halfPi, vec: new THREE.Vector3(0, 1, 0) };
+        case 'D': return { axis: 'y', coordKey: 'gy', layer: -1, angle: prime ? -halfPi :  halfPi, vec: new THREE.Vector3(0, 1, 0) };
+        case 'F': return { axis: 'z', coordKey: 'gz', layer:  1, angle: prime ?  halfPi : -halfPi, vec: new THREE.Vector3(0, 0, 1) };
+        case 'B': return { axis: 'z', coordKey: 'gz', layer: -1, angle: prime ? -halfPi :  halfPi, vec: new THREE.Vector3(0, 0, 1) };
+        default:  return null;
+      }
+    }
+
+    // Snap ortogonal exacto de matriz 3x3 (redondea a -1, 0, 1) y sincroniza enteros gx, gy, gz
+    function snapCubieExact(cubie) {
+      const gx = Math.round(cubie.position.x / STEP);
+      const gy = Math.round(cubie.position.y / STEP);
+      const gz = Math.round(cubie.position.z / STEP);
+      cubie.userData.gx = gx;
+      cubie.userData.gy = gy;
+      cubie.userData.gz = gz;
+      cubie.position.set(gx * STEP, gy * STEP, gz * STEP);
+
+      const m = new THREE.Matrix4().makeRotationFromQuaternion(cubie.quaternion);
+      const e = m.elements;
+      const rotIndices = [0, 1, 2, 4, 5, 6, 8, 9, 10];
+      for (const i of rotIndices) {
+        e[i] = Math.round(e[i]);
+      }
+      cubie.quaternion.setFromRotationMatrix(m);
+      cubie.updateMatrix();
+    }
+
+    // Rota un vector entero (gx, gy, gz) por ±90° en un eje sin usar pivot
+    function rotateIntegerCoords(gx, gy, gz, axis, angle) {
+      const s = Math.round(Math.sin(angle)); // +1 o -1
+      const c = Math.round(Math.cos(angle)); // 0
+      if (axis === 'x') {
+        return { gx, gy: c * gy - s * gz, gz: s * gy + c * gz };
+      } else if (axis === 'y') {
+        return { gx: c * gx + s * gz, gy, gz: -s * gx + c * gz };
+      } else {
+        return { gx: c * gx - s * gy, gy: s * gx + c * gy, gz };
+      }
+    }
+
+    // Aplica un movimiento INSTANTÁNEAMENTE de forma puramente matemática (sin pivot)
+    function applyMoveInstant(moveCode) {
+      const spec = getMoveSpec(moveCode);
+      if (!spec) return;
+
+      const rotQ = new THREE.Quaternion().setFromAxisAngle(spec.vec, spec.angle);
+
+      for (const cubie of cubies) {
+        if (cubie.userData[spec.coordKey] === spec.layer) {
+          const next = rotateIntegerCoords(
+            cubie.userData.gx,
+            cubie.userData.gy,
+            cubie.userData.gz,
+            spec.axis,
+            spec.angle
+          );
+          cubie.userData.gx = next.gx;
+          cubie.userData.gy = next.gy;
+          cubie.userData.gz = next.gz;
+          cubie.position.set(next.gx * STEP, next.gy * STEP, next.gz * STEP);
+
+          cubie.quaternion.premultiply(rotQ);
+          snapCubieExact(cubie);
+        }
+      }
+    }
+
+    // Cola FIFO y estado de animación estrictamente sincronizado
+    const moveQueue = [];
+    let isAnimating = false;
+    let activeAnim = null;
+    let demoTimer = null;
+
+    // Finaliza de inmediato cualquier giro en curso y devuelve todos los cubies a cubeGroup
+    function finishActiveAnimationImmediately() {
+      if (!activeAnim) {
+        // Verificación defensiva: si quedara algún hijo en pivotGroup, devolverlo
+        while (pivotGroup.children.length > 0) {
+          const child = pivotGroup.children[0];
+          cubeGroup.attach(child);
+          snapCubieExact(child);
+        }
+        pivotGroup.rotation.set(0, 0, 0);
+        pivotGroup.updateMatrixWorld(true);
+        isAnimating = false;
+        return;
+      }
+
+      const { spec, layerCubies } = activeAnim;
+      pivotGroup.rotation[spec.axis] = spec.angle;
+      pivotGroup.updateMatrixWorld(true);
+      cubeGroup.updateMatrixWorld(true);
+
+      layerCubies.forEach(c => {
+        cubeGroup.attach(c);
+        snapCubieExact(c);
+      });
+
+      pivotGroup.rotation.set(0, 0, 0);
+      pivotGroup.updateMatrixWorld(true);
+      activeAnim = null;
+      isAnimating = false;
+    }
+
+    // SIEMPRE se ejecuta al cambiar de modo, saltar de etapa, detener demo o reiniciar/mezclar
+    function cancelPendingAnimationsAndSync() {
+      if (demoTimer) {
+        clearTimeout(demoTimer);
+        demoTimer = null;
+      }
+      isAutoPlaying = false;
+      moveQueue.length = 0;
+      finishActiveAnimationImmediately();
+    }
+
+    function resetCubeToSolved() {
+      cancelPendingAnimationsAndSync();
+      cubies.forEach(c => {
+        if (c.parent !== cubeGroup) cubeGroup.attach(c);
+        c.userData.gx = c.userData.homeX;
+        c.userData.gy = c.userData.homeY;
+        c.userData.gz = c.userData.homeZ;
+        c.position.set(c.userData.gx * STEP, c.userData.gy * STEP, c.userData.gz * STEP);
+        c.quaternion.identity();
+        c.rotation.set(0, 0, 0);
+        c.updateMatrix();
+      });
+      cubeGroup.updateMatrixWorld(true);
+    }
+
+    function enqueueAnimatedMove(moveCode, duration = 260, onComplete = null) {
+      moveQueue.push({ moveCode, duration, onComplete });
+      if (!isAnimating) startNextAnimation();
+    }
+
+    function startNextAnimation() {
+      if (moveQueue.length === 0) {
+        isAnimating = false;
+        activeAnim = null;
+        return;
+      }
+
+      const item = moveQueue.shift();
+      const spec = getMoveSpec(item.moveCode);
+      if (!spec) {
+        if (item.onComplete) item.onComplete();
+        startNextAnimation();
+        return;
+      }
+
+      isAnimating = true;
+      pivotGroup.rotation.set(0, 0, 0);
+      pivotGroup.updateMatrixWorld(true);
+      cubeGroup.updateMatrixWorld(true);
+
+      // Seleccionar cubies EXCLUSIVAMENTE por sus coordenadas enteras gx, gy, gz
+      const layerCubies = cubies.filter(c => c.userData[spec.coordKey] === spec.layer);
+      layerCubies.forEach(c => pivotGroup.attach(c));
+
+      playMoveSound();
+
+      activeAnim = {
+        spec,
+        layerCubies,
+        startTime: performance.now(),
+        duration: item.duration,
+        onComplete: item.onComplete
+      };
+    }
+
+    // Control de órbita de cámara (mouse + touch)
+    let camTheta = Math.PI * 0.22;
+    let camPhi = Math.PI * 0.34;
+    let targetTheta = camTheta;
+    let targetPhi = camPhi;
+    const camRadius = 7.4;
+
+    let isDragging = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+
+    function updateCameraPosition() {
+      camTheta += (targetTheta - camTheta) * 0.14;
+      camPhi += (targetPhi - camPhi) * 0.14;
+      const clampedPhi = Math.max(0.2, Math.min(Math.PI - 0.2, camPhi));
+
+      camera.position.x = camRadius * Math.sin(clampedPhi) * Math.sin(camTheta);
+      camera.position.y = camRadius * Math.cos(clampedPhi);
+      camera.position.z = camRadius * Math.sin(clampedPhi) * Math.cos(camTheta);
+      camera.lookAt(0, 0, 0);
+    }
+
+    function onPointerDown(x, y) {
+      isDragging = true;
+      prevPointerX = x;
+      prevPointerY = y;
+    }
+
+    function onPointerMove(x, y) {
+      if (!isDragging) return;
+      const dx = x - prevPointerX;
+      const dy = y - prevPointerY;
+      prevPointerX = x;
+      prevPointerY = y;
+      targetTheta -= dx * 0.009;
+      targetPhi = Math.max(0.22, Math.min(Math.PI - 0.22, targetPhi - dy * 0.009));
+    }
+
+    function onPointerUp() { isDragging = false; }
+
+    viewport.addEventListener('mousedown', e => onPointerDown(e.clientX, e.clientY));
+    window.addEventListener('mousemove', e => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mouseup', onPointerUp);
+
+    viewport.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    viewport.addEventListener('touchmove', e => {
+      if (isDragging && e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    viewport.addEventListener('touchend', onPointerUp);
+
+    function setCameraView(viewName) {
+      if (viewName === 'top')    { targetTheta = Math.PI * 0.20; targetPhi = Math.PI * 0.25; }
+      if (viewName === 'bottom') { targetTheta = Math.PI * 0.22; targetPhi = Math.PI * 0.68; }
+      if (viewName === 'center') { targetTheta = Math.PI * 0.21; targetPhi = Math.PI * 0.35; }
+    }
+
+    function resizeRenderer() {
+      const w = viewport.clientWidth || 400;
+      const h = viewport.clientHeight || 380;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+      renderer.domElement.style.width = '100%';
+      renderer.domElement.style.height = '100%';
+    }
+    window.addEventListener('resize', resizeRenderer);
+
+    // Bucle de animación principal
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      if (activeAnim) {
+        const elapsed = now - activeAnim.startTime;
+        const t = Math.min(1, elapsed / activeAnim.duration);
+        const ease = 1 - Math.pow(1 - t, 3);
+        pivotGroup.rotation[activeAnim.spec.axis] = activeAnim.spec.angle * ease;
+
+        if (t >= 1) {
+          const cb = activeAnim.onComplete;
+          finishActiveAnimationImmediately();
+          if (cb) cb();
+          startNextAnimation();
+        }
+      }
+
+      updateCameraPosition();
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 5. ESTADO DE LA APLICACIÓN Y LÓGICA PEDAGÓGICA (GUÍA SIEMPRE ACTIVA)
+    // =========================================================================
+    let appMode = 'guided';
+    let currentStageIdx = 0;
+    let currentMoveIdx = 0;
+    let isAutoPlaying = false;
+    let freeHistory = [];
+
+    // Prepara el cubo exactamente al inicio de la etapa `stageIndex`
+    function prepareCubeForStage(stageIndex) {
+      resetCubeToSolved();
+
+      const remainingForward = [];
+      for (let s = stageIndex; s < STAGES.length; s++) {
+        remainingForward.push(...STAGES[s].moves);
+      }
+
+      for (let i = remainingForward.length - 1; i >= 0; i--) {
+        applyMoveInstant(invertMove(remainingForward[i]));
+      }
+
+      currentStageIdx = stageIndex;
+      currentMoveIdx = 0;
+
+      // Enfoca la base blanca en Etapas 1 y 2, y la vista superior frontal-derecha en Etapas 3-7
+      if (stageIndex <= 1) setCameraView('bottom');
+      else setCameraView('top');
+
+      renderGuidedUI();
+    }
+
+    function getCompletedMoveCount() {
+      let count = 0;
+      for (let i = 0; i < currentStageIdx; i++) count += STAGES[i].moves.length;
+      return count + currentMoveIdx;
+    }
+
+    let bannerTimer = null;
+    function showMoveBanner(text, isError = false) {
+      const banner = document.getElementById('move-banner');
+      const inner = banner.firstElementChild;
+      inner.textContent = text;
+      inner.className = isError
+        ? 'px-4 py-1.5 rounded-full bg-rose-600/95 border border-rose-300/40 shadow-lg text-xs sm:text-sm font-bold text-white whitespace-nowrap'
+        : 'px-4 py-1.5 rounded-full bg-violet-600/95 border border-violet-300/40 shadow-lg text-xs sm:text-sm font-bold text-white whitespace-nowrap';
+      banner.style.opacity = '1';
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => { banner.style.opacity = '0'; }, 1400);
+    }
+
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+    }
+
+    function matchMoveFromText(inputText) {
+      const norm = normalizeText(inputText);
+      if (!norm) return null;
+
+      for (const code of Object.keys(MOVES_DATA)) {
+        if (norm === code.toLowerCase()) return code;
+      }
+      for (const [code, data] of Object.entries(MOVES_DATA)) {
+        const phraseNorm = normalizeText(data.phrase);
+        if (phraseNorm === norm || phraseNorm.includes(norm) || norm.includes(phraseNorm)) {
+          return code;
+        }
+        if (data.keywords.some(kw => kw === norm || (norm.length >= 4 && kw.includes(norm)) || norm.includes(kw))) {
+          return code;
+        }
+      }
+      return null;
+    }
+
+    function generateStepOptions(expectedCode) {
+      const allCodes = Object.keys(MOVES_DATA).filter(c => c !== expectedCode);
+      const seed = (currentStageIdx * 17 + currentMoveIdx * 7) % allCodes.length;
+      const alt1 = allCodes[seed];
+      const alt2 = allCodes[(seed + 4) % allCodes.length];
+      const myth = MYTHS_DATA[(currentStageIdx + currentMoveIdx) % MYTHS_DATA.length];
+
+      const options = [
+        { type: 'move', code: expectedCode, isCorrect: true, data: MOVES_DATA[expectedCode] },
+        { type: 'move', code: alt1, isCorrect: false, data: MOVES_DATA[alt1] },
+        { type: 'move', code: alt2, isCorrect: false, data: MOVES_DATA[alt2] },
+        { type: 'myth', myth }
+      ];
+
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+      return options;
+    }
+
+    function renderGuidedUI() {
+      const isSolved = currentStageIdx >= STAGES.length;
+      const stage = isSolved ? STAGES[STAGES.length - 1] : STAGES[currentStageIdx];
+
+      // Progreso global
+      const done = isSolved ? TOTAL_GUIDED_MOVES : getCompletedMoveCount();
+      const pct = Math.round((done / TOTAL_GUIDED_MOVES) * 100);
+      document.getElementById('overall-progress-bar').style.width = pct + '%';
+      document.getElementById('overall-progress-text').textContent = `${pct}% resuelto`;
+
+      // Navegación de 7 etapas
+      const nav = document.getElementById('stages-nav');
+      nav.innerHTML = '';
+      STAGES.forEach((st, idx) => {
+        const btn = document.createElement('button');
+        const completed = idx < currentStageIdx || isSolved;
+        const active = idx === currentStageIdx && !isSolved;
+        btn.className = [
+          'px-1.5 py-2 rounded-xl text-[10px] sm:text-[11px] font-bold transition flex flex-col items-center justify-center gap-0.5 border',
+          completed
+            ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300'
+            : active
+              ? 'bg-violet-600 border-violet-300 text-white shadow-md shadow-violet-900/50'
+              : 'bg-slate-800/80 border-white/5 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
+        ].join(' ');
+        btn.innerHTML = `<span>${completed ? '✓' : st.id}</span><span class="truncate w-full text-center hidden sm:block">${st.shortName.split(' ')[0]}</span>`;
+        btn.title = `Ir a Etapa ${st.id}: ${st.shortName}`;
+        btn.addEventListener('click', () => {
+          prepareCubeForStage(idx);
+          setFeedback(`📍 Saltaste a la <strong>Etapa ${st.id}: ${st.shortName}</strong>. El cubo está sincronizado en su estado exacto de inicio.`, 'info');
+        });
+        nav.appendChild(btn);
+      });
+
+      // Badge superior
+      document.getElementById('stage-badge-top').textContent = isSolved
+        ? '🏆 ¡Cubo 100% Resuelto!'
+        : `Etapa ${stage.id} de 7 · ${stage.shortName}`;
+      document.getElementById('status-dot').className = isSolved
+        ? 'w-2.5 h-2.5 rounded-full bg-emerald-400'
+        : 'w-2.5 h-2.5 rounded-full bg-violet-400';
+
+      // Tarjeta pedagógica + Caso Interseccional
+      document.getElementById('stage-rubik-tag').textContent = stage.rubikTag;
+      document.getElementById('stage-title').textContent = stage.title;
+      document.getElementById('stage-pedagogy').textContent = stage.pedagogy;
+      document.getElementById('stage-case-text').textContent = stage.caseText;
+      document.getElementById('stage-source').textContent = `📚 ${stage.source}`;
+
+      const axesWrap = document.getElementById('stage-axes-pills');
+      axesWrap.innerHTML = '';
+      stage.axes.forEach(ax => {
+        const pill = document.createElement('span');
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/35 text-[11px] font-semibold text-fuchsia-200';
+        pill.textContent = ax;
+        axesWrap.appendChild(pill);
+      });
+
+      document.getElementById('step-counter').textContent = isSolved
+        ? '¡Completado!'
+        : `Movimiento ${currentMoveIdx + 1} / ${stage.moves.length}`;
+
+      // Secuencia de píldoras de la etapa (siempre visibles)
+      const pillsWrap = document.getElementById('algo-pills');
+      pillsWrap.innerHTML = '';
+      stage.moves.forEach((mCode, idx) => {
+        const mInfo = MOVES_DATA[mCode];
+        const donePill = isSolved || idx < currentMoveIdx;
+        const activePill = !isSolved && idx === currentMoveIdx;
+
+        const pill = document.createElement('div');
+        pill.className = [
+          'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition',
+          donePill
+            ? 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300'
+            : activePill
+              ? 'bg-violet-600/30 border-violet-300 text-white font-bold active-step-pill'
+              : 'bg-slate-800/70 border-white/10 text-slate-400'
+        ].join(' ');
+
+        pill.innerHTML = `
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950/60" style="color:${mInfo.colorHex}">${donePill ? '✓' : mCode}</span>
+          <span>${mInfo.phrase}</span>
+        `;
+        pillsWrap.appendChild(pill);
+      });
+
+      // Guía activa del siguiente paso (SIEMPRE visible)
+      const guideBadge = document.getElementById('guide-move-badge');
+      const guidePhrase = document.getElementById('guide-move-phrase');
+      const guideReason = document.getElementById('guide-move-reason');
+      const optionsGrid = document.getElementById('options-grid');
+      optionsGrid.innerHTML = '';
+
+      if (isSolved) {
+        guideBadge.textContent = '100% Armado';
+        guideBadge.style.color = '#34D399';
+        guidePhrase.textContent = '🎉 ¡Todas las etapas completadas!';
+        guideReason.textContent = 'Puedes rotar el cubo 3D, reiniciar el recorrido o explorar libremente en el Modo Libre.';
+        optionsGrid.innerHTML = `
+          <div class="col-span-full p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 text-center text-sm text-emerald-200 font-semibold">
+            🏆 Cubo de la Igualdad UNAM resuelto.
+          </div>
+        `;
+        return;
+      }
+
+      const expectedCode = stage.moves[currentMoveIdx];
+      const expData = MOVES_DATA[expectedCode];
+      guideBadge.textContent = `${expData.code} · ${expData.face}`;
+      guideBadge.style.color = expData.colorHex;
+      guidePhrase.textContent = `Siguiente frase: “${expData.phrase}”`;
+      guideReason.textContent = `${expData.shortDesc} (${expData.source})`;
+
+      // 4 Opciones interactivas (con la correcta sutilmente resaltada porque la guía siempre está activa)
+      const options = generateStepOptions(expectedCode);
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+
+        if (opt.type === 'myth') {
+          btn.className = 'text-left p-3.5 rounded-2xl border border-white/10 bg-slate-800/80 hover:bg-slate-700/90 hover:border-amber-400/40 transition flex flex-col gap-1 active:scale-[0.98]';
+          btn.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm text-slate-100">${opt.myth.phrase}</span>
+              <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-950/80 text-slate-400">?</span>
+            </div>
+            <span class="text-[11px] text-slate-400">Frase frecuente en la universidad</span>
+          `;
+          btn.addEventListener('click', () => handleMythClicked(opt.myth, btn));
+        } else {
+          btn.className = [
+            'text-left p-3.5 rounded-2xl border transition flex flex-col gap-1 active:scale-[0.98]',
+            opt.isCorrect
+              ? 'bg-violet-600/20 border-violet-400/75 hover:bg-violet-600/30 shadow-md shadow-violet-950/40'
+              : 'bg-slate-800/80 border-white/10 hover:bg-slate-700/90 hover:border-white/25'
+          ].join(' ');
+          btn.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-sm text-white">${opt.data.phrase}</span>
+              <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-950/80 border border-white/10" style="color:${opt.data.colorHex}">${opt.code}</span>
+            </div>
+            <span class="text-[11px] text-slate-300 line-clamp-2">${opt.data.shortDesc}</span>
+          `;
+          btn.addEventListener('click', () => handleGuidedMoveAttempt(opt.code, btn));
+        }
+
+        optionsGrid.appendChild(btn);
+      });
+    }
+
+    function setFeedback(html, variant = 'info') {
+      const box = document.getElementById('feedback-box');
+      const styles = {
+        info: 'mt-4 rounded-2xl p-3.5 border border-white/10 bg-slate-950/60 text-xs sm:text-sm text-slate-300 leading-relaxed',
+        success: 'mt-4 rounded-2xl p-3.5 border border-emerald-400/35 bg-emerald-950/40 text-xs sm:text-sm text-emerald-100 leading-relaxed',
+        error: 'mt-4 rounded-2xl p-3.5 border border-rose-400/40 bg-rose-950/45 text-xs sm:text-sm text-rose-100 leading-relaxed'
+      };
+      box.className = styles[variant] || styles.info;
+      box.innerHTML = html;
+    }
+
+    function handleMythClicked(myth, btnEl) {
+      if (isAutoPlaying) return;
+      playErrorSound();
+      if (btnEl) {
+        btnEl.classList.add('animate-shake', 'border-rose-500/80', 'bg-rose-950/40');
+        setTimeout(() => btnEl.classList.remove('animate-shake'), 450);
+      }
+      viewport.classList.add('animate-shake');
+      setTimeout(() => viewport.classList.remove('animate-shake'), 450);
+      showMoveBanner('⛔ Mito detectado · Giro bloqueado', true);
+      setFeedback(`<strong>⛔ Obstáculo / Mito:</strong> ${myth.refutation}`, 'error');
+    }
+
+    function handleGuidedMoveAttempt(moveCode, btnEl = null) {
+      if (isAutoPlaying || currentStageIdx >= STAGES.length) return;
+      const stage = STAGES[currentStageIdx];
+      const expectedCode = stage.moves[currentMoveIdx];
+
+      if (moveCode !== expectedCode) {
+        playErrorSound();
+        if (btnEl) {
+          btnEl.classList.add('animate-shake', 'border-amber-400/70');
+          setTimeout(() => btnEl.classList.remove('animate-shake'), 450);
+        }
+        const chosen = MOVES_DATA[moveCode];
+        const needed = MOVES_DATA[expectedCode];
+        showMoveBanner(`↻ Se requiere: ${needed.phrase}`, true);
+        setFeedback(
+          `<strong>🧭 Buen concepto, otro giro:</strong> <em>"${chosen.phrase}"</em> (${chosen.code}) ${chosen.shortDesc.toLowerCase()} ` +
+          `Para este paso del algoritmo necesitamos <strong>"${needed.phrase}" (${needed.code})</strong>.`,
+          'error'
+        );
+        return;
+      }
+
+      const info = MOVES_DATA[moveCode];
+      showMoveBanner(`${info.phrase} (${info.code})`);
+      setFeedback(
+        `<strong>✅ ${info.phrase} (${info.code}):</strong> ${info.shortDesc} <span class="text-slate-400">(${info.source})</span>`,
+        'success'
+      );
+
+      currentMoveIdx++;
+      const finishedStage = currentMoveIdx >= stage.moves.length;
+
+      enqueueAnimatedMove(moveCode, 250, () => {
+        if (finishedStage) {
+          currentStageIdx++;
+          currentMoveIdx = 0;
+
+          if (currentStageIdx >= STAGES.length) {
+            playVictorySound();
+            launchConfetti();
+            renderGuidedUI();
+            setTimeout(() => {
+              document.getElementById('modal-victory').classList.remove('hidden');
+            }, 420);
+          } else {
+            playStageSound();
+            const nextSt = STAGES[currentStageIdx];
+            if (currentStageIdx <= 1) setCameraView('bottom');
+            else setCameraView('top');
+            setFeedback(
+              `<strong>🎉 ¡Etapa ${stage.id} (${stage.shortName}) completada!</strong> Avanzamos a la <strong>Etapa ${nextSt.id}: ${nextSt.shortName}</strong>.`,
+              'success'
+            );
+            renderGuidedUI();
+          }
+        } else {
+          renderGuidedUI();
+        }
+      });
+    }
+
+    function autoPlayCurrentStage() {
+      if (isAutoPlaying || currentStageIdx >= STAGES.length) return;
+      isAutoPlaying = true;
+      const stage = STAGES[currentStageIdx];
+      const movesLeft = stage.moves.slice(currentMoveIdx);
+
+      setFeedback(`⏩ <strong>Demostrando Etapa ${stage.id} (${stage.shortName})...</strong> Observa cada giro y su frase normativa en el cubo 3D.`, 'info');
+
+      movesLeft.forEach((mCode, idx) => {
+        const isLast = idx === movesLeft.length - 1;
+        enqueueAnimatedMove(mCode, 280, () => {
+          const info = MOVES_DATA[mCode];
+          showMoveBanner(`${info.phrase} (${info.code})`);
+          currentMoveIdx++;
+          if (isLast) {
+            isAutoPlaying = false;
+            currentStageIdx++;
+            currentMoveIdx = 0;
+            if (currentStageIdx >= STAGES.length) {
+              playVictorySound();
+              launchConfetti();
+              renderGuidedUI();
+              demoTimer = setTimeout(() => {
+                document.getElementById('modal-victory').classList.remove('hidden');
+              }, 420);
+            } else {
+              playStageSound();
+              if (currentStageIdx <= 1) setCameraView('bottom');
+              else setCameraView('top');
+              setFeedback(`🎉 <strong>Etapa ${stage.id} demostrada con éxito.</strong> Continúa con la Etapa ${STAGES[currentStageIdx].id}.`, 'success');
+              renderGuidedUI();
+            }
+          } else {
+            renderGuidedUI();
+          }
+        });
+      });
+    }
+
+    // =========================================================================
+    // 6. MODO LIBRE & DICCIONARIO
+    // =========================================================================
+    function renderFreeMovesGrid() {
+      const grid = document.getElementById('free-moves-grid');
+      grid.innerHTML = '';
+      Object.values(MOVES_DATA).forEach(m => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'text-left p-3 rounded-2xl bg-slate-800/80 hover:bg-slate-700/90 border border-white/10 transition flex items-start justify-between gap-2 active:scale-[0.98]';
+        btn.innerHTML = `
+          <div>
+            <p class="font-bold text-sm text-white">${m.phrase}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${m.face}</p>
+          </div>
+          <span class="font-mono text-xs font-bold px-2 py-1 rounded-lg bg-slate-950/80 border border-white/10 flex-shrink-0" style="color:${m.colorHex}">${m.code}</span>
+        `;
+        btn.addEventListener('click', () => executeFreeMove(m.code));
+        grid.appendChild(btn);
+      });
+    }
+
+    function executeFreeMove(code, record = true) {
+      const info = MOVES_DATA[code];
+      if (!info) return;
+      if (record) freeHistory.push(code);
+      showMoveBanner(`${info.phrase} (${info.code})`);
+      document.getElementById('free-feedback').innerHTML = `
+        <strong style="color:${info.colorHex}">[${info.code}] ${info.phrase}:</strong> ${info.shortDesc}
+        <span class="block text-[11px] text-slate-400 mt-1">📚 ${info.source}</span>
+      `;
+      enqueueAnimatedMove(code, 220);
+    }
+
+    function renderGlossaryModal() {
+      const wrap = document.getElementById('glossary-content');
+      wrap.innerHTML = '';
+      Object.values(MOVES_DATA).forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl bg-slate-950/70 border border-white/10 flex flex-col gap-1.5';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-sm text-white">${m.phrase}</span>
+            <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-slate-800 border border-white/10" style="color:${m.colorHex}">${m.code} · ${m.face.split('·')[1].trim()}</span>
+          </div>
+          <p class="text-xs text-slate-300 leading-relaxed">${m.shortDesc}</p>
+          <p class="text-[11px] text-amber-300/80 mt-0.5">📚 ${m.source}</p>
+        `;
+        wrap.appendChild(card);
+      });
+    }
+
+    // =========================================================================
+    // 7. AUTOCOMPLETADO PARA EL INPUT DE FRASES
+    // =========================================================================
+    const phraseInput = document.getElementById('phrase-input');
+    const autoBox = document.getElementById('autocomplete-box');
+
+    phraseInput.addEventListener('input', () => {
+      const val = normalizeText(phraseInput.value);
+      if (val.length < 2) {
+        autoBox.classList.add('hidden');
+        return;
+      }
+      const matches = Object.values(MOVES_DATA).filter(m =>
+        normalizeText(m.phrase).includes(val) ||
+        m.keywords.some(k => k.includes(val)) ||
+        m.code.toLowerCase() === val
+      ).slice(0, 4);
+
+      if (matches.length === 0) {
+        autoBox.classList.add('hidden');
+        return;
+      }
+
+      autoBox.innerHTML = '';
+      matches.forEach(m => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'w-full px-3.5 py-2.5 text-left text-xs hover:bg-violet-600/30 flex items-center justify-between border-b border-white/5 last:border-b-0 transition';
+        row.innerHTML = `
+          <span class="font-semibold text-white">${m.phrase}</span>
+          <span class="font-mono font-bold" style="color:${m.colorHex}">${m.code}</span>
+        `;
+        row.addEventListener('click', () => {
+          phraseInput.value = '';
+          autoBox.classList.add('hidden');
+          handleGuidedMoveAttempt(m.code);
+        });
+        autoBox.appendChild(row);
+      });
+      autoBox.classList.remove('hidden');
+    });
+
+    document.addEventListener('click', e => {
+      if (!autoBox.contains(e.target) && e.target !== phraseInput) {
+        autoBox.classList.add('hidden');
+      }
+    });
+
+    document.getElementById('phrase-form').addEventListener('submit', e => {
+      e.preventDefault();
+      autoBox.classList.add('hidden');
+      const raw = phraseInput.value;
+      const matchedCode = matchMoveFromText(raw);
+      if (!matchedCode) {
+        playErrorSound();
+        setFeedback(`⚠️ No reconocí la frase <em>"${raw}"</em>. Prueba con palabras como <strong>escucha, defensoria, consentimiento, lenguaje, interseccional, precautorias, prevenir o redes</strong>.`, 'error');
+        return;
+      }
+      phraseInput.value = '';
+      handleGuidedMoveAttempt(matchedCode);
+    });
+
+    document.getElementById('free-phrase-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = document.getElementById('free-phrase-input');
+      const matched = matchMoveFromText(input.value);
+      if (!matched) {
+        playErrorSound();
+        document.getElementById('free-feedback').innerHTML = `⚠️ Frase no reconocida. Revisa los 12 botones de abajo o el diccionario.`;
+        return;
+      }
+      input.value = '';
+      executeFreeMove(matched);
+    });
+
+    // =========================================================================
+    // 8. CONFETI LIGERO DE CELEBRACIÓN
+    // =========================================================================
+    function launchConfetti() {
+      const c = document.getElementById('confetti-canvas');
+      const ctx = c.getContext('2d');
+      c.width = window.innerWidth;
+      c.height = window.innerHeight;
+      const colors = ['#A855F7', '#FACC15', '#16A34A', '#2563EB', '#DC2626', '#F97316', '#F8FAFC'];
+      const pieces = Array.from({ length: 110 }, () => ({
+        x: Math.random() * c.width,
+        y: -20 - Math.random() * c.height * 0.4,
+        vx: (Math.random() - 0.5) * 4,
+        vy: 3 + Math.random() * 4.5,
+        size: 6 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 0.16,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
+
+      let frames = 0;
+      function step() {
+        ctx.clearRect(0, 0, c.width, c.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 150) requestAnimationFrame(step);
+        else ctx.clearRect(0, 0, c.width, c.height);
+      }
+      requestAnimationFrame(step);
+    }
+
+    // =========================================================================
+    // 9. EVENTOS DE BOTONES Y MODALES
+    // =========================================================================
+    function switchMode(mode) {
+      // Sincronización estricta: detiene cualquier giro pendiente antes de cambiar
+      cancelPendingAnimationsAndSync();
+
+      appMode = mode;
+      const gBtn = document.getElementById('btn-mode-guided');
+      const fBtn = document.getElementById('btn-mode-free');
+      const pGuided = document.getElementById('panel-guided');
+      const pFree = document.getElementById('panel-free');
+
+      if (mode === 'guided') {
+        gBtn.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-violet-600 text-white shadow transition';
+        fBtn.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:text-white transition';
+        pGuided.classList.remove('hidden');
+        pFree.classList.add('hidden');
+        prepareCubeForStage(0);
+      } else {
+        fBtn.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-violet-600 text-white shadow transition';
+        gBtn.className = 'px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-300 hover:text-white transition';
+        pGuided.classList.add('hidden');
+        pFree.classList.remove('hidden');
+        pFree.classList.add('flex');
+        freeHistory = [];
+        setCameraView('center');
+        document.getElementById('stage-badge-top').textContent = '🧪 Modo Libre · 12 Frases UNAM';
+      }
+    }
+
+    document.getElementById('btn-mode-guided').addEventListener('click', () => switchMode('guided'));
+    document.getElementById('btn-mode-free').addEventListener('click', () => switchMode('free'));
+    document.getElementById('btn-auto-stage').addEventListener('click', autoPlayCurrentStage);
+
+    document.getElementById('btn-toggle-labels').addEventListener('click', () => {
+      showFaceLabels = !showFaceLabels;
+      updateCenterLabels();
+    });
+
+    document.querySelectorAll('.cam-preset').forEach(btn => {
+      btn.addEventListener('click', () => setCameraView(btn.dataset.view));
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', e => {
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('btn-restart-all').addEventListener('click', () => {
+      if (appMode === 'guided') {
+        prepareCubeForStage(0);
+        setFeedback('🔄 Cubo reiniciado en la <strong>Etapa 1: Cruz Blanca</strong>.', 'info');
+      } else {
+        freeHistory = [];
+        resetCubeToSolved();
+        showMoveBanner('✅ Cubo armado');
+      }
+    });
+
+    // Controles del Modo Libre (con sincronización limpia)
+    document.getElementById('btn-free-undo').addEventListener('click', () => {
+      if (freeHistory.length === 0) return;
+      const last = freeHistory.pop();
+      executeFreeMove(invertMove(last), false);
+    });
+
+    document.getElementById('btn-free-scramble').addEventListener('click', () => {
+      cancelPendingAnimationsAndSync();
+      const codes = Object.keys(MOVES_DATA);
+      let lastBase = '';
+      for (let i = 0; i < 12; i++) {
+        let rand = codes[Math.floor(Math.random() * codes.length)];
+        while (rand[0] === lastBase) {
+          rand = codes[Math.floor(Math.random() * codes.length)];
+        }
+        lastBase = rand[0];
+        freeHistory.push(rand);
+        enqueueAnimatedMove(rand, 110);
+      }
+      showMoveBanner('🔀 Mezclando (12 giros)');
+    });
+
+    document.getElementById('btn-free-solve').addEventListener('click', () => {
+      freeHistory = [];
+      resetCubeToSolved();
+      playStageSound();
+      showMoveBanner('✅ Cubo armado');
+    });
+
+    // Modales
+    document.getElementById('btn-glossary').addEventListener('click', () => {
+      document.getElementById('modal-glossary').classList.remove('hidden');
+    });
+    document.getElementById('btn-project-info').addEventListener('click', () => {
+      document.getElementById('modal-project-info').classList.remove('hidden');
+    });
+    document.querySelectorAll('.close-modal').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.closest('.fixed').classList.add('hidden');
+      });
+    });
+    document.getElementById('btn-victory-replay').addEventListener('click', () => {
+      document.getElementById('modal-victory').classList.add('hidden');
+      prepareCubeForStage(0);
+    });
+    document.getElementById('btn-victory-free').addEventListener('click', () => {
+      document.getElementById('modal-victory').classList.add('hidden');
+      switchMode('free');
+    });
+
+    // =========================================================================
+    // 10. INICIALIZACIÓN AL CARGAR LA VENTANA
+    // =========================================================================
+    window.onload = function () {
+      buildCube();
+      renderGlossaryModal();
+      renderFreeMovesGrid();
+      resizeRenderer();
+      prepareCubeForStage(0);
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
